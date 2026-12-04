@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17324d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Materialrapport">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>Materialrapport</title>
+  <style>
+    :root { color-scheme:light; --ink:#17212b; --muted:#607080; --line:#d7e0e8; --blue:#17324d; --bg:#f3f6f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(100%,620px); margin:0 auto; padding:22px 16px 36px; }
+    header { background:var(--blue); color:white; margin:-22px -16px 22px; padding:25px 20px 22px; }
+    h1 { margin:0 0 5px; font-size:25px; } header p { margin:0; opacity:.85; font-size:14px; }
+    form { background:white; border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 4px 16px #17212b0a; }
+    label { display:block; font-weight:650; font-size:14px; margin:14px 0 7px; }
+    label:first-child { margin-top:0; }
+    input { width:100%; min-height:46px; border:1px solid #bdcbd7; border-radius:10px; padding:10px 11px; font:inherit; background:#fff; color:var(--ink); }
+    input:focus { outline:3px solid #b8d7f2; border-color:#3979ad; }
+    .section-title { margin:22px 0 8px; font-size:17px; }
+    .article-head,.article-row { display:grid; grid-template-columns:minmax(0,1fr) 92px; gap:9px; align-items:center; }
+    .article-head { color:var(--muted); font-size:12px; font-weight:700; padding:0 2px 6px; }
+    .article-row { margin-bottom:9px; }
+    .article-row .number { color:var(--muted); font-size:12px; text-align:right; padding-right:4px; }
+    .article-row input { min-width:0; }
+    .subject { margin:18px 0; padding:14px; border-radius:12px; background:#edf3f8; }
+    .subject small { display:block; color:var(--muted); font-weight:650; margin-bottom:5px; }
+    #subjectPreview { font-size:21px; font-weight:750; overflow-wrap:anywhere; }
+    button { width:100%; min-height:52px; border:0; border-radius:11px; background:var(--blue); color:white; font:700 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; padding:14px; }
+    .secondary { margin-top:10px; background:#e7edf2; color:var(--ink); }
+    .hint { color:var(--muted); font-size:13px; line-height:1.45; margin:13px 2px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>Materialrapport</h1><p>Registrera upp till 10 artiklar på samma uppdrag</p></header>
+  <form id="reportForm">
+    <label for="date">Datum</label>
+    <input id="date" type="date" required>
+    <label for="installer">Montör</label>
+    <input id="installer" type="text" placeholder="Montörens namn" required>
+    <label for="job">Uppdragsnummer</label>
+    <input id="job" type="text" placeholder="Ange uppdragsnummer" required>
+    <h2 class="section-title">Artiklar</h2>
+    <div class="article-head"><span>Artikelnummer / benämning</span><span>Antal</span></div>
+    <div id="articleRows"></div>
+    <label for="recipient">Mottagarens e-postadress</label>
+    <input id="recipient" type="email" placeholder="namn@foretag.se" required>
+    <div class="subject"><small>Ämne – hämtas automatiskt från uppdragsnumret</small><div id="subjectPreview">Uppdragsnummer visas här</div></div>
+    <button type="submit">✉ Skapa mejl</button>
+    <button class="secondary" id="clear" type="button">Rensa formuläret</button>
+    <p class="hint">Fyll bara i de artikelrader du använder. Tomma rader följer inte med i mejlet. När mejlet öppnas kan du kontrollera uppgifterna och trycka på Skicka.</p>
+  </form>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const form = $('reportForm'), date = $('date'), job = $('job');
+  for (let i=1; i<=10; i++) {
+    const row = document.createElement('div');
+    row.className = 'article-row';
+    row.innerHTML = `<input type="text" id="article${i}" aria-label="Artikel ${i}" placeholder="Artikel ${i}"><input type="number" id="quantity${i}" aria-label="Antal ${i}" min="0.01" step="any" placeholder="Antal">`;
+    $('articleRows').appendChild(row);
+  }
+  function today() { return new Date().toLocaleDateString('sv-SE'); }
+  date.value = today();
+  job.addEventListener('input', () => $('subjectPreview').textContent = job.value.trim() || 'Uppdragsnummer visas här');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const items = [];
+    for (let i=1; i<=10; i++) {
+      const article = $(`article${i}`).value.trim();
+      const quantity = $(`quantity${i}`).value.trim();
+      if (article || quantity) {
+        if (!article || !quantity || Number(quantity) <= 0) {
+          alert(`Fyll i både artikel och antal på rad ${i}, eller lämna båda fälten tomma.`);
+          return;
+        }
+        items.push(`${i}. ${article} – antal: ${quantity}`);
+      }
+    }
+    if (!items.length) { alert('Fyll i minst en artikelrad.'); return; }
+    const subject = job.value.trim();
+    const body = [
+      'Datum: ' + date.value,
+      'Montör: ' + $('installer').value.trim(),
+      'Uppdragsnr: ' + subject,
+      '',
+      'Material:',
+      ...items
+    ].join('\n');
+    const mailto = 'mailto:' + encodeURIComponent($('recipient').value.trim()) +
+      '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    window.location.href = mailto;
+  });
+  $('clear').addEventListener('click', () => {
+    form.reset(); date.value = today(); $('subjectPreview').textContent = 'Uppdragsnummer visas här'; $('installer').focus();
+  });
+  if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }
+</script>
+</body>
+</html>
